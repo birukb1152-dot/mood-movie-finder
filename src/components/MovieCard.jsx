@@ -10,6 +10,32 @@ const MovieCard = memo(({ movie }) => {
 
   const isFavorite = favorites.some((fav) => fav.id === movie.id);
 
+  // Release date information
+  const releaseDate = movie.release_date
+    ? new Date(`${movie.release_date}T00:00:00`)
+    : null;
+
+  const releaseYear = movie.release_date
+    ? movie.release_date.slice(0, 4)
+    : null;
+
+  const isUpcoming =
+    releaseDate && !Number.isNaN(releaseDate.getTime())
+      ? releaseDate > new Date()
+      : false;
+
+  // Movie rating
+  const hasRating =
+    typeof movie.vote_average === "number" && movie.vote_average > 0;
+
+  const rating = hasRating ? movie.vote_average.toFixed(1) : null;
+
+  // Poster
+  const poster = movie.poster_path
+    ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
+    : null;
+
+  // Notification timeout
   useEffect(() => {
     if (!notification) return;
 
@@ -20,7 +46,8 @@ const MovieCard = memo(({ movie }) => {
     return () => clearTimeout(timer);
   }, [notification]);
 
-  // Toggle favorite status safely
+
+  // Toggle favorite status
   const toggleFavorite = useCallback(
     (e) => {
       e.preventDefault();
@@ -35,7 +62,10 @@ const MovieCard = memo(({ movie }) => {
           return currentFavorites.filter((fav) => fav.id !== movie.id);
         }
 
-        return [...currentFavorites, movie];
+        return [
+          movie,
+          ...currentFavorites.filter((fav) => fav.id !== movie.id),
+        ];
       });
 
       setNotification(
@@ -46,19 +76,6 @@ const MovieCard = memo(({ movie }) => {
     },
     [favorites, movie, setFavorites],
   );
-
-  const poster = movie.poster_path
-    ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
-    : null;
-
-  const releaseYear = movie.release_date
-    ? new Date(movie.release_date).getFullYear()
-    : null;
-
-  const rating =
-    movie.vote_average && movie.vote_average > 0
-      ? movie.vote_average.toFixed(1)
-      : "N/A";
 
   return (
     <div className="relative group bg-[#111827] border border-white/[0.08] rounded-2xl overflow-hidden shadow-lg shadow-black/20 hover:-translate-y-1 hover:border-blue-500/40 hover:shadow-xl hover:shadow-blue-950/30 transition-all duration-300">
@@ -78,20 +95,34 @@ const MovieCard = memo(({ movie }) => {
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               onError={() => setPosterError(true)}
             />
-          ) : null}
-
-          {/* Poster Fallback */}
-          {(posterError || !poster) && (
+          ) : (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-gray-500">
               <Film size={42} strokeWidth={1.3} />
               <span className="text-xs">No Poster Available</span>
             </div>
           )}
 
+          {/* Coming Soon Badge */}
+          {isUpcoming && (
+            <div className="absolute top-3 left-3 px-3 py-1.5 rounded-lg bg-blue-500/90 backdrop-blur-md text-white text-[10px] font-bold tracking-wide shadow-lg">
+              COMING SOON
+            </div>
+          )}
+
           {/* Rating Badge */}
           <div className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/75 backdrop-blur-md border border-white/10">
-            <Star size={14} className="text-yellow-400" fill="currentColor" />
-            <span className="text-white text-xs font-bold">{rating}</span>
+            {hasRating ? (
+              <>
+                <Star
+                  size={14}
+                  className="text-yellow-400"
+                  fill="currentColor"
+                />
+                <span className="text-white text-xs font-bold">{rating}</span>
+              </>
+            ) : (
+              <span className="text-gray-300 text-xs font-medium">Unrated</span>
+            )}
           </div>
         </div>
 
@@ -105,15 +136,9 @@ const MovieCard = memo(({ movie }) => {
           </h2>
 
           <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
-            <CalendarDays size={13} className="text-gray-500" />
-            <span>{releaseYear || "Release year unknown"}</span>
+            <CalendarDays size={13} className="text-gray-500 shrink-0" />
 
-            {movie.vote_count > 0 && (
-              <>
-                <span className="text-gray-600">•</span>
-                <span>{movie.vote_count.toLocaleString()} votes</span>
-              </>
-            )}
+            <span>{releaseYear || "Release date unknown"}</span>
           </div>
         </div>
       </Link>

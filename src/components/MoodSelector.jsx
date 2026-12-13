@@ -8,7 +8,7 @@ import {
   Clapperboard,
 } from "lucide-react";
 
-const moods = [
+export const moods = [
   { name: "Happy", icon: Smile, genre: 35 },
   { name: "Sad", icon: Frown, genre: 18 },
   { name: "Hype", icon: Flame, genre: 28 },
@@ -31,18 +31,27 @@ const MoodSelector = ({ selectedMood, setSelectedMood }) => {
             type="button"
             onClick={() => setSelectedMood(mood)}
             aria-pressed={isSelected}
-            className={`px-4 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 border transition-all duration-300 hover:-translate-y-0.5 ${
+            className={`group relative px-4 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 border overflow-hidden transition-all duration-300 hover:-translate-y-1 ${
               isSelected
-                ? "bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20"
-                : "bg-[#1F2937] border-white/10 text-gray-300 hover:bg-gray-700 hover:border-blue-500/40 hover:text-white"
+                ? "bg-gradient-to-r from-[#2563EB] to-[#7C3AED] border-[#60A5FA]/70 text-white shadow-lg shadow-blue-600/30"
+                : "bg-[#101B2D] border-[#263957] text-[#94A3B8] hover:bg-[#14213A] hover:border-[#3B82F6]/70 hover:text-[#F1F5F9] hover:shadow-md hover:shadow-blue-500/10"
             }`}
           >
             <Icon
               size={17}
               strokeWidth={2}
-              className={isSelected ? "text-white" : "text-blue-400"}
+              className={`transition-colors duration-300 ${
+                isSelected
+                  ? "text-white"
+                  : "text-[#60A5FA] group-hover:text-[#22D3EE]"
+              }`}
             />
-            {mood.name}
+
+            <span>{mood.name}</span>
+
+            {isSelected && (
+              <span className="absolute inset-0 rounded-full bg-white/5 pointer-events-none" />
+            )}
           </button>
         );
       })}

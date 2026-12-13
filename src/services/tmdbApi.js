@@ -12,10 +12,13 @@ const tmdbApi = axios.create({
 });
 
 // Fetch movies with advanced filters and cancellation support
+
+// Fetch movies with advanced filters and cancellation support
 export const fetchDiscoverMoviesPage = async ({
   page = 1,
   genreId = null,
   rating = "0",
+  releaseYear = "all",
   releasePeriod = "all",
   sortBy = "popularity.desc",
   signal,
@@ -33,13 +36,18 @@ export const fetchDiscoverMoviesPage = async ({
     params["vote_average.gte"] = Number(rating);
   }
 
-  if (releasePeriod !== "all") {
+  // Exact release-year filtering
+  if (releaseYear !== "all") {
+    params["primary_release_date.gte"] = `${releaseYear}-01-01`;
+    params["primary_release_date.lte"] = `${releaseYear}-12-31`;
+  } else if (releasePeriod !== "all") {
+    // Keep backward compatibility with the existing year-range filter
     const [startYear, endYear] = releasePeriod.split("-");
-
     params["primary_release_date.gte"] = `${startYear}-01-01`;
     params["primary_release_date.lte"] = `${endYear}-12-31`;
   }
 
+  // Improve highest-rated results by excluding movies with very few votes
   if (sortBy === "vote_average.desc") {
     params["vote_count.gte"] = 100;
   }
@@ -51,6 +59,7 @@ export const fetchDiscoverMoviesPage = async ({
 
   return res.data;
 };
+
 
 // Fetch popular movies with pagination
 export const fetchPopularMoviesPage = async (page = 1, signal) => {
@@ -110,6 +119,15 @@ export const fetchMovieVideos = async (id, signal) => {
   return res.data.results;
 };
 
+// Fetch movie watch providers by country
+export const fetchMovieWatchProviders = async (id, signal) => {
+  const res = await tmdbApi.get(`/movie/${id}/watch/providers`, {
+    signal,
+  });
+
+  return res.data.results || {};
+};
+
 // Fetch movie cast and crew
 export const fetchMovieCredits = async (id, signal) => {
   const res = await tmdbApi.get(`/movie/${id}/credits`, { signal });
@@ -125,3 +143,78 @@ export const fetchSimilarMovies = async (id, page = 1, signal) => {
 
   return res.data.results;
 };
+
+
+// Fetch multiple featured movies with their details and trailers
+export const fetchFeaturedMovies = async (signal) => {
+  // Step 1: Fetch popular movies
+  const popularData = await fetchPopularMoviesPage(1, signal);
+
+  // Step 2: Select five movies with backdrop images
+  const candidates = (popularData.results || [])
+    .filter((movie) => movie.backdrop_path)
+    .slice(0, 10);
+
+  if (candidates.length === 0) {
+    return [];
+  }
+
+  // Step 3: Fetch movie details and videos concurrently
+  const results = await Promise.allSettled(
+    candidates.map((movie) =>
+      tmdbApi.get(`/movie/${movie.id}`, {
+        params: {
+          append_to_response: "videos",
+        },
+        signal,
+      }),
+    ),
+  );
+
+  if (signal?.aborted) {
+    throw new DOMException("Request aborted", "AbortError");
+  }
+
+  // Step 4: Process movie details and select trailers
+  return results.map((result, index) => {
+    const originalMovie = candidates[index];
+
+    if (result.status !== "fulfilled") {
+      return {
+        ...originalMovie,
+        trailer: null,
+      };
+    }
+
+    const featuredMovie = result.value.data;
+    const videos = featuredMovie.videos?.results || [];
+
+    const trailer =
+      videos.find(
+        (video) =>
+          video.site === "YouTube" &&
+          video.type === "Trailer" &&
+          video.official &&
+          video.key,
+      ) ||
+      videos.find(
+        (video) =>
+          video.site === "YouTube" &&
+          video.type === "Trailer" &&
+          video.key,
+      ) ||
+      videos.find(
+        (video) =>
+          video.site === "YouTube" &&
+          video.type === "Teaser" &&
+          video.key,
+      ) ||
+      null;
+
+    return {
+      ...featuredMovie,
+      trailer,
+    };
+  });
+};
+

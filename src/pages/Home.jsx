@@ -1,31 +1,50 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
+
 import MoodSelector from "../components/MoodSelector";
-import SearchBar from "../components/SearchBar";
-import FilterBar from "../components/FilterBar";
 import MovieList from "../components/MovieList";
 import Loader from "../components/Loader";
-import { fetchDiscoverMoviesPage, searchMovies } from "../services/tmdbApi";
+import HeroSection from "../components/HeroSection";
+
+import {
+  fetchDiscoverMoviesPage,
+  searchMovies,
+  fetchFeaturedMovies,
+} from "../services/tmdbApi";
+
+import { useMood } from "../context/MoodContext";
+import { useDiscovery } from "../context/DiscoveryContext";
+
+const AUTO_LOAD_LIMIT = 3;
 
 const Home = () => {
-  const [selectedMood, setSelectedMood] = useState(null);
+  const { selectedMood, setSelectedMood } = useMood();
+
+  const {
+    query,
+    setQuery,
+    rating,
+    setRating,
+    releaseYear,
+    setReleaseYear,
+    sortBy,
+    setSortBy,
+  } = useDiscovery();
+
   const [movies, setMovies] = useState([]);
-  const [query, setQuery] = useState("");
-
-  const [rating, setRating] = useState("0");
-  const [releasePeriod, setReleasePeriod] = useState("all");
-  const [sortBy, setSortBy] = useState("popularity.desc");
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [currentMode, setCurrentMode] = useState("discover");
   const [hasMore, setHasMore] = useState(true);
+  const [featuredMovies, setFeaturedMovies] = useState([]);
+  const [autoLoadedPages, setAutoLoadedPages] = useState(0);
 
   const observerRef = useRef(null);
   const requestLock = useRef(false);
   const requestIdRef = useRef(0);
+  const observerArmedRef = useRef(true);
 
   const firstPageControllerRef = useRef(null);
   const nextPageControllerRef = useRef(null);
@@ -37,6 +56,30 @@ const Home = () => {
     );
   };
 
+  // Load featured movies independently of discovery.
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const loadFeaturedMovies = async () => {
+      try {
+        const data = await fetchFeaturedMovies(controller.signal);
+
+        if (!controller.signal.aborted) {
+          setFeaturedMovies(data);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          console.error("Failed to load featured movies:", err);
+        }
+      }
+    };
+
+    loadFeaturedMovies();
+
+    return () => controller.abort();
+  }, []);
+
+  // Clean up active requests when Home unmounts.
   useEffect(() => {
     return () => {
       firstPageControllerRef.current?.abort();
@@ -45,7 +88,7 @@ const Home = () => {
     };
   }, []);
 
-  // Load first discovery page
+  // Load the first discovery page.
   const loadFirstPage = useCallback(async () => {
     firstPageControllerRef.current?.abort();
     nextPageControllerRef.current?.abort();
@@ -56,18 +99,21 @@ const Home = () => {
     const requestId = ++requestIdRef.current;
 
     requestLock.current = true;
+    observerArmedRef.current = true;
+
     setLoading(true);
     setError("");
     setMovies([]);
     setPage(1);
     setHasMore(true);
+    setAutoLoadedPages(0);
 
     try {
       const data = await fetchDiscoverMoviesPage({
         page: 1,
         genreId: selectedMood?.genre || null,
         rating,
-        releasePeriod,
+        releaseYear,
         sortBy,
         signal: controller.signal,
       });
@@ -93,77 +139,87 @@ const Home = () => {
         setLoading(false);
       }
     }
-  }, [selectedMood, rating, releasePeriod, sortBy]);
+  }, [selectedMood, rating, releaseYear, sortBy]);
 
-  // Load next discovery page
-  const loadNextPage = useCallback(async () => {
-    if (
-      requestLock.current ||
-      loading ||
-      !hasMore ||
-      page >= totalPages ||
-      currentMode === "search"
-    ) {
-      return;
-    }
-
-    const controller = new AbortController();
-    nextPageControllerRef.current = controller;
-
-    requestLock.current = true;
-    setLoading(true);
-    setError("");
-
-    const requestId = requestIdRef.current;
-    const nextPage = page + 1;
-
-    try {
-      const data = await fetchDiscoverMoviesPage({
-        page: nextPage,
-        genreId: selectedMood?.genre || null,
-        rating,
-        releasePeriod,
-        sortBy,
-        signal: controller.signal,
-      });
-
-      if (controller.signal.aborted || requestId !== requestIdRef.current) {
+  // Load exactly one next discovery page.
+  const loadNextPage = useCallback(
+    async (automatic = false) => {
+      if (
+        (automatic && autoLoadedPages >= AUTO_LOAD_LIMIT) ||
+        requestLock.current ||
+        loading ||
+        !hasMore ||
+        page >= totalPages ||
+        currentMode === "search"
+      ) {
         return;
       }
 
-      setMovies((previousMovies) =>
-        removeDuplicates([...previousMovies, ...(data.results || [])]),
-      );
+      const controller = new AbortController();
+      nextPageControllerRef.current = controller;
 
-      setPage(data.page || nextPage);
-      setTotalPages(data.total_pages || totalPages);
-      setHasMore(nextPage < (data.total_pages || totalPages));
-    } catch (err) {
-      if (controller.signal.aborted || requestId !== requestIdRef.current) {
-        return;
+      requestLock.current = true;
+      setLoading(true);
+      setError("");
+
+      const requestId = requestIdRef.current;
+      const nextPage = page + 1;
+
+      try {
+        const data = await fetchDiscoverMoviesPage({
+          page: nextPage,
+          genreId: selectedMood?.genre || null,
+          rating,
+          releaseYear,
+          sortBy,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted || requestId !== requestIdRef.current) {
+          return;
+        }
+
+        setMovies((previousMovies) =>
+          removeDuplicates([...previousMovies, ...(data.results || [])]),
+        );
+
+        setPage(data.page || nextPage);
+        setTotalPages(data.total_pages || totalPages);
+        setHasMore(nextPage < (data.total_pages || totalPages));
+
+        // Count only successfully loaded automatic pages.
+        if (automatic) {
+          setAutoLoadedPages((count) => count + 1);
+        }
+      } catch (err) {
+        if (controller.signal.aborted || requestId !== requestIdRef.current) {
+          return;
+        }
+
+        console.error("Failed to load more movies:", err);
+        setError("Couldn't load more movies. Please try again.");
+      } finally {
+        if (!controller.signal.aborted && requestId === requestIdRef.current) {
+          requestLock.current = false;
+          setLoading(false);
+        }
       }
+    },
+    [
+      loading,
+      hasMore,
+      page,
+      totalPages,
+      currentMode,
+      selectedMood,
+      rating,
+      releaseYear,
+      sortBy,
+      autoLoadedPages,
+    ],
+  );
 
-      console.error("Failed to load more movies:", err);
-      setError("Couldn't load more movies. Please try again.");
-    } finally {
-      if (!controller.signal.aborted && requestId === requestIdRef.current) {
-        requestLock.current = false;
-        setLoading(false);
-      }
-    }
-  }, [
-    loading,
-    hasMore,
-    page,
-    totalPages,
-    currentMode,
-    selectedMood,
-    rating,
-    releasePeriod,
-    sortBy,
-  ]);
-
-  // Reload discovery when filters or mood change
+  // Reload discovery when mood or filters change.
   useEffect(() => {
     if (currentMode === "search") return;
 
@@ -176,32 +232,8 @@ const Home = () => {
     };
   }, [loadFirstPage, currentMode]);
 
-  // Infinite scroll observer
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          loadNextPage();
-        }
-      },
-      {
-        root: null,
-        rootMargin: "300px",
-        threshold: 0,
-      },
-    );
-
-    const currentElement = observerRef.current;
-
-    if (currentElement && hasMore && currentMode !== "search") {
-      observer.observe(currentElement);
-    }
-
-    return () => observer.disconnect();
-  }, [loadNextPage, hasMore, currentMode]);
-
-  // Search movies
-  const runSearch = async () => {
+  // Search movies using the committed global search query.
+  const runSearch = useCallback(async () => {
     if (!query.trim()) return;
 
     searchControllerRef.current?.abort();
@@ -214,6 +246,8 @@ const Home = () => {
     const requestId = ++requestIdRef.current;
 
     requestLock.current = true;
+    observerArmedRef.current = true;
+
     setLoading(true);
     setError("");
     setMovies([]);
@@ -241,79 +275,73 @@ const Home = () => {
         setLoading(false);
       }
     }
-  };
+  }, [query]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    runSearch();
-  };
+  // Apply a committed global search query.
+  useEffect(() => {
+    if (query.trim()) {
+      runSearch();
+    } else {
+      setCurrentMode("discover");
+    }
+  }, [query, runSearch]);
 
-  // Mood selection
+  // Handle mood selection from Home.
   const handleMoodChange = (mood) => {
     searchControllerRef.current?.abort();
+
+    setQuery("");
     setSelectedMood(mood);
     setCurrentMode("discover");
   };
 
-  // Reset filters
+  // Also leave search mode when a mood is selected from the Navbar.
+  useEffect(() => {
+    if (selectedMood && query.trim()) {
+      searchControllerRef.current?.abort();
+      setQuery("");
+      setCurrentMode("discover");
+    }
+  }, [selectedMood]);
+
+  // Reset all discovery settings.
   const resetFilters = () => {
     searchControllerRef.current?.abort();
 
     setSelectedMood(null);
+    setQuery("");
     setRating("0");
-    setReleasePeriod("all");
+    setReleaseYear("all");
     setSortBy("popularity.desc");
-    setQuery("");
     setCurrentMode("discover");
     setError("");
   };
 
-  // Clear search and return to discovery
-  const handleClearSearch = () => {
-    searchControllerRef.current?.abort();
-    setQuery("");
-    setCurrentMode("discover");
-    setError("");
-  };
-
-  const hasActiveFilters =
-    selectedMood !== null ||
-    rating !== "0" ||
-    releasePeriod !== "all" ||
-    sortBy !== "popularity.desc";
-
-  // Retry failed requests
+  // Retry failed requests.
   const handleRetry = () => {
     if (currentMode === "search") {
       runSearch();
     } else if (movies.length === 0) {
       loadFirstPage();
     } else {
-      loadNextPage();
+      // Retry without consuming an automatic loading allowance.
+      observerArmedRef.current = true;
+      loadNextPage(false);
     }
   };
 
-  // Apply filters to displayed results
+  // Apply rating, year, and sorting to displayed results.
   const filteredMovies = movies
     .filter((movie) => {
       const matchesRating = movie.vote_average >= Number(rating);
 
-      let matchesReleasePeriod = true;
+      const movieYear = movie.release_date
+        ? new Date(movie.release_date).getFullYear().toString()
+        : null;
 
-      if (releasePeriod !== "all") {
-        const [startYear, endYear] = releasePeriod.split("-");
+      const matchesYear = releaseYear === "all" || movieYear === releaseYear;
 
-        const movieYear = movie.release_date
-          ? new Date(movie.release_date).getFullYear()
-          : null;
-
-        matchesReleasePeriod =
-          movieYear !== null &&
-          movieYear >= Number(startYear) &&
-          movieYear <= Number(endYear);
-      }
-
-      return matchesRating && matchesReleasePeriod;
+      return matchesRating && matchesYear;
     })
     .sort((a, b) => {
       switch (sortBy) {
@@ -326,6 +354,12 @@ const Home = () => {
             new Date(a.release_date || "1900-01-01")
           );
 
+        case "primary_release_date.asc":
+          return (
+            new Date(a.release_date || "2999-12-31") -
+            new Date(b.release_date || "2999-12-31")
+          );
+
         case "revenue.desc":
           return (b.revenue || 0) - (a.revenue || 0);
 
@@ -335,6 +369,13 @@ const Home = () => {
       }
     });
 
+  const hasActiveFilters =
+    selectedMood !== null ||
+    query.trim() !== "" ||
+    rating !== "0" ||
+    releaseYear !== "all" ||
+    sortBy !== "popularity.desc";
+
   const sectionTitle =
     currentMode === "search"
       ? `Search Results for "${query.trim()}"`
@@ -342,16 +383,64 @@ const Home = () => {
         ? `${selectedMood.name} Movies`
         : "Popular Movies";
 
+  // Controlled infinite scroll with an automatic page limit.
+  useEffect(() => {
+    const currentElement = observerRef.current;
+
+    if (
+      !currentElement ||
+      !hasMore ||
+      currentMode === "search" ||
+      autoLoadedPages >= AUTO_LOAD_LIMIT
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+
+        // Re-arm only after the user scrolls away from the sentinel.
+        if (!entry.isIntersecting) {
+          observerArmedRef.current = true;
+          return;
+        }
+
+        // One page load per intersection cycle.
+        if (!observerArmedRef.current || loading || requestLock.current) {
+          return;
+        }
+
+        observerArmedRef.current = false;
+        loadNextPage(true);
+      },
+      {
+        root: null,
+        rootMargin: "100px",
+        threshold: 0,
+      },
+    );
+
+    observer.observe(currentElement);
+
+    return () => observer.disconnect();
+  }, [loadNextPage, hasMore, currentMode, loading, autoLoadedPages]);
+
   return (
-    <div className="relative min-h-screen w-full min-w-0 overflow-x-clip">
+    <div className="relative min-h-screen w-full min-w-0 overflow-x-hidden bg-[#080D1A]">
       {/* Ambient background glow */}
       <div
         className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[550px] pointer-events-none"
         style={{
           background:
-            "radial-gradient(circle at top, rgba(59, 130, 246, 0.12), transparent 60%)",
+            "radial-gradient(ellipse at 20% 0%, rgba(37, 99, 235, 0.18), transparent 55%), radial-gradient(ellipse at 85% 20%, rgba(124, 58, 237, 0.12), transparent 45%)",
         }}
       />
+
+      {/* Featured Movies Carousel */}
+      {currentMode !== "search" && featuredMovies.length > 0 && (
+        <HeroSection movies={featuredMovies} />
+      )}
 
       <main className="relative w-full max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-12 min-w-0">
         {/* Discovery Hero */}
@@ -364,8 +453,8 @@ const Home = () => {
           </h1>
 
           <p className="text-gray-400 text-sm sm:text-base mt-3 max-w-xl mx-auto leading-relaxed">
-            Pick a vibe or filter by rating and release year. Your next favorite
-            movie is just a click away.
+            Choose your mood or explore thousands of movies with global search.
+            Find your next favorite movie in seconds.
           </p>
         </section>
 
@@ -382,33 +471,6 @@ const Home = () => {
             selectedMood={selectedMood}
             setSelectedMood={handleMoodChange}
           />
-        </section>
-
-        {/* Search and Filters */}
-        <section className="w-full min-w-0 p-3 sm:p-4 rounded-2xl border border-gray-700/70 bg-[#111827]/75 backdrop-blur-xl shadow-xl">
-          <div className="flex flex-col gap-3 w-full min-w-0">
-            {/* Search Row */}
-            <div className="w-full min-w-0">
-              <SearchBar
-                query={query}
-                setQuery={setQuery}
-                handleSearch={handleSearch}
-                clearSearch={handleClearSearch}
-              />
-            </div>
-
-            {/* Filter Row */}
-            <div className="w-full min-w-0">
-              <FilterBar
-                rating={rating}
-                setRating={setRating}
-                releasePeriod={releasePeriod}
-                setReleasePeriod={setReleasePeriod}
-                sortBy={sortBy}
-                setSortBy={setSortBy}
-              />
-            </div>
-          </div>
         </section>
 
         {/* Results Heading */}
@@ -452,6 +514,7 @@ const Home = () => {
             <p className="text-red-400 mb-3">{error}</p>
 
             <button
+              type="button"
               onClick={handleRetry}
               className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-lg transition"
             >
@@ -470,6 +533,16 @@ const Home = () => {
             </p>
           )}
 
+        {/* No Search Results */}
+        {!loading &&
+          !error &&
+          currentMode === "search" &&
+          movies.length === 0 && (
+            <p className="text-center text-gray-400 py-10">
+              No movies found. Try another title or adjust your filters.
+            </p>
+          )}
+
         {/* Bottom Loading Indicator */}
         {loading && movies.length > 0 && (
           <div className="py-6">
@@ -477,10 +550,28 @@ const Home = () => {
           </div>
         )}
 
-        {/* Infinite Scroll Observer */}
-        {currentMode !== "search" && hasMore && (
-          <div ref={observerRef} className="h-10 w-full" aria-hidden="true" />
-        )}
+        {/* Automatic Scroll Observer */}
+        {currentMode !== "search" &&
+          hasMore &&
+          autoLoadedPages < AUTO_LOAD_LIMIT && (
+            <div ref={observerRef} className="h-10 w-full" aria-hidden="true" />
+          )}
+
+        {/* Manual Load More Button */}
+        {currentMode !== "search" &&
+          hasMore &&
+          autoLoadedPages >= AUTO_LOAD_LIMIT && (
+            <div className="flex justify-center py-8">
+              <button
+                type="button"
+                onClick={() => loadNextPage(false)}
+                disabled={loading}
+                className="px-7 py-3 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] text-white text-sm font-semibold shadow-lg shadow-blue-600/20 hover:shadow-blue-500/40 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
+              >
+                {loading ? "Loading movies..." : "Load More Movies"}
+              </button>
+            </div>
+          )}
 
         {/* End of Movies */}
         {!hasMore && movies.length > 0 && currentMode !== "search" && (
