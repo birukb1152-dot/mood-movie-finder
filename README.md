@@ -108,9 +108,6 @@ Experience MoodFlix:
 
 ## 📸 Screenshots
 
-
-## 📸 Screenshots
-
 ### 🏠 Homepage
 ![MoodFlix Homepage](screenshots/homepage.png)
 
