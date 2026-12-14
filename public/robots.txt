@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://moodflix-ashy-pi.vercel.app/sitemap.xml
