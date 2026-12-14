@@ -98,6 +98,116 @@ Built with React and powered by The Movie Database (TMDB) API, MoodFlix combines
 | GitHub Actions        | Automated deployment                                   |
 | GitHub Pages          | Application hosting                                    |
 
+## 🏗️ System Architecture
+
+MoodFlix follows a component-based frontend architecture built with React. The application separates presentation, page-level functionality, shared state, API communication, and reusable utilities to keep the code organized and maintainable.
+
+### Architecture Overview
+
+```mermaid
+flowchart TD
+    A[User] --> B[React Application]
+    B --> C[App.jsx - Routing]
+    C --> D[Home]
+    C --> E[Movie Details]
+    C --> F[Favorites]
+    C --> G[Watched Movies]
+
+    B --> H[Context Providers]
+    H --> I[Mood Context]
+    H --> J[Discovery Context]
+
+    D --> K[Reusable Components]
+    E --> K
+    F --> K
+    G --> K
+
+    D --> L[TMDB API Service]
+    E --> L
+    L --> M[TMDB API]
+
+    F --> N[Local Storage Hook]
+    G --> N
+    N --> O[Browser Local Storage]
+```
+
+### Application Layers
+
+| Layer | Responsibility |
+|---|---|
+| Pages | Manage the main application views and page-specific functionality. |
+| Components | Provide reusable UI elements such as movie cards, filters, navigation, and search. |
+| Context | Organize shared mood and movie discovery state. |
+| Hooks | Encapsulate reusable React logic, including browser storage synchronization. |
+| Services | Centralize communication with the TMDB API. |
+| Utilities | Handle reusable application logic, such as streaming provider links. |
+
+### Data Flow
+
+1. Users interact with the application through the React interface.
+2. React components and pages manage user interactions and application state.
+3. The application requests movie information through the centralized TMDB service.
+4. TMDB returns movie data, which is displayed through reusable components.
+5. Favorites, watched movies, and search history are persisted using browser Local Storage.
+6. Shared application state is organized through React Context where appropriate.
+
+### Main Application Modules
+
+- **Home:** Handles movie discovery, mood selection, search, filtering, and progressive movie loading.
+- **Movie Details:** Displays detailed movie information, trailers, cast and crew, similar movies, and streaming provider information.
+- **Favorites:** Displays saved movies and supports searching, sorting, removal, and undo functionality.
+- **Watched Movies:** Maintains a separate collection of watched movies.
+- **Search Overlay:** Provides an interactive movie search experience with search history.
+
+## 🧠 Key Technical Decisions
+
+### 1. Component-Based Architecture
+
+React components are used to separate interface elements into reusable units. This improves maintainability, readability, and consistency across application pages.
+
+### 2. Centralized API Communication
+
+TMDB API requests are organized in `src/services/tmdbApi.js` instead of being duplicated throughout the application.
+
+This makes API integration easier to maintain and allows different pages to reuse the same movie data functions.
+
+### 3. React Context for Shared State
+
+React Context is used to organize shared application state, including mood selection and movie discovery functionality.
+
+This reduces unnecessary prop passing between related components.
+
+### 4. Custom Local Storage Hook
+
+The reusable `useLocalStorage` hook manages persistent browser data.
+
+It supports:
+- Initializing state from browser Local Storage.
+- Saving state changes automatically.
+- Updating state through React state updater functions.
+- Synchronizing changes across components in the same browser tab.
+- Listening for storage changes from other browser tabs.
+
+### 5. Efficient Movie Discovery
+
+Movie discovery uses paginated TMDB requests, request cancellation, duplicate prevention, and automatic loading with a manual Load More option.
+
+The search interface also uses debouncing and request cancellation to reduce unnecessary API requests.
+
+### 6. Client-Side Routing
+
+React Router manages navigation between the Home, Favorites, Watched Movies, and Movie Details pages.
+
+Hash-based routing is used to support navigation and direct page access on GitHub Pages.
+
+### 7. Responsive User Interface
+
+Tailwind CSS is used to create a responsive interface with reusable utility classes, consistent spacing, and the Midnight Cinema visual theme.
+
+### 8. Automated Deployment
+
+Vite generates the production build, while GitHub Actions automates deployment to GitHub Pages whenever changes are pushed to the `main` branch.
+
 ## 🚀 Live Demo
 
 Experience MoodFlix:
