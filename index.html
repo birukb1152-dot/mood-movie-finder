@@ -61,6 +61,35 @@
       name="twitter:image"
       content="https://moodflix-ashy-pi.vercel.app/moodflix.svg"
     />
+
+
+    <!-- Schema.org Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://moodflix-ashy-pi.vercel.app/#website",
+            "url": "https://moodflix-ashy-pi.vercel.app/",
+            "name": "MoodFlix",
+            "description": "Discover movies that match your mood with personalized movie recommendations, trailers, similar films, and favorites."
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://moodflix-ashy-pi.vercel.app/#webapp",
+            "name": "MoodFlix",
+            "url": "https://moodflix-ashy-pi.vercel.app/",
+            "description": "A movie discovery web application that helps users find films based on their mood, explore trailers, discover similar movies, and save favorites.",
+            "applicationCategory": "EntertainmentApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript and a modern web browser",
+            "isAccessibleForFree": true
+          }
+        ]
+      }
+    </script>
+
   </head>
 
   <body>
