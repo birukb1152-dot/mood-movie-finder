@@ -8,6 +8,7 @@ import MovieDetails from "./pages/MovieDetails";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import ScrollToTop from "./components/ScrollToTop";
+import About from "./pages/About";
 
 import { MoodProvider } from "./context/MoodContext";
 import { DiscoveryProvider } from "./context/DiscoveryContext";
@@ -28,6 +29,7 @@ const App = () => {
               <Route path="/favorites" element={<Favorites />} />
               <Route path="/watched" element={<Watched />} />
               <Route path="/movie/:id" element={<MovieDetails />} />
+              <Route path="/about" element={<About />} />
             </Routes>
           </main>
 

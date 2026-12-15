@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { Film, Heart, House, ExternalLink } from "lucide-react";
+import { Film, Heart, House, ExternalLink, Info } from "lucide-react";
 
 const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -54,6 +54,11 @@ const Footer = () => {
                   className="transition-transform duration-300 group-hover:scale-110"
                 />
                 Favorites
+              </NavLink>
+
+              <NavLink to="/about" className={navLinkStyle}>
+                <Info size={15} />
+                About
               </NavLink>
             </nav>
 

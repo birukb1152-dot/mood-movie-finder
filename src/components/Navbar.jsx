@@ -10,6 +10,7 @@ import {
   Clapperboard,
   ChevronDown,
   Sparkles,
+  Info,
 } from "lucide-react";
 
 import SearchOverlay from "./SearchOverlay";
@@ -100,6 +101,7 @@ const Navbar = () => {
     { name: "Home", path: "/", icon: House, end: true },
     { name: "Favorites", path: "/favorites", icon: Heart },
     { name: "Watched", path: "/watched", icon: Eye },
+    { name: "About", path: "/about", icon: Info },
   ];
 
   const SelectedMoodIcon = selectedMood?.icon || Clapperboard;
