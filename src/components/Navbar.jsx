@@ -21,15 +21,24 @@ const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isMoodOpen, setIsMoodOpen] = useState(false);
 
-  const moodDropdownRef = useRef(null);
+  // Independent mood dropdown states.
+  const [isDesktopMoodOpen, setIsDesktopMoodOpen] = useState(false);
+  const [isMobileMoodOpen, setIsMobileMoodOpen] = useState(false);
+
+  const desktopMoodRef = useRef(null);
+  const mobileMoodRef = useRef(null);
 
   const navigate = useNavigate();
   const { selectedMood, setSelectedMood } = useMood();
 
   const closeMenu = () => setIsOpen(false);
   const closeSearch = () => setIsSearchOpen(false);
+
+  const closeMoodDropdowns = () => {
+    setIsDesktopMoodOpen(false);
+    setIsMobileMoodOpen(false);
+  };
 
   // Detect page scrolling.
   useEffect(() => {
@@ -48,22 +57,28 @@ const Navbar = () => {
     };
   }, []);
 
-  // Close mood dropdown when clicking outside or pressing Escape.
+  // Close mood dropdowns when clicking outside or pressing Escape.
   useEffect(() => {
-    if (!isMoodOpen) return;
+    if (!isDesktopMoodOpen && !isMobileMoodOpen && !isOpen) return;
 
     const handleOutsideClick = (event) => {
-      if (
-        moodDropdownRef.current &&
-        !moodDropdownRef.current.contains(event.target)
-      ) {
-        setIsMoodOpen(false);
+      const clickedDesktopMood = desktopMoodRef.current?.contains(event.target);
+
+      const clickedMobileMood = mobileMoodRef.current?.contains(event.target);
+
+      if (!clickedDesktopMood) {
+        setIsDesktopMoodOpen(false);
+      }
+
+      if (!clickedMobileMood) {
+        setIsMobileMoodOpen(false);
       }
     };
 
     const handleEscape = (event) => {
       if (event.key === "Escape") {
-        setIsMoodOpen(false);
+        closeMoodDropdowns();
+        closeMenu();
       }
     };
 
@@ -74,29 +89,31 @@ const Navbar = () => {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [isMoodOpen]);
+  }, [isDesktopMoodOpen, isMobileMoodOpen, isOpen]);
 
+  // Navigate to homepage.
   const goHome = () => {
     closeMenu();
-    setIsMoodOpen(false);
+    closeMoodDropdowns();
     navigate("/");
   };
 
   // Open global movie search.
   const goToSearch = () => {
     closeMenu();
-    setIsMoodOpen(false);
+    closeMoodDropdowns();
     setIsSearchOpen(true);
   };
 
   // Select a mood and navigate to discovery.
   const handleMoodSelect = (mood) => {
     setSelectedMood(mood);
-    setIsMoodOpen(false);
+    closeMoodDropdowns();
     closeMenu();
     navigate("/");
   };
 
+  // Navigation links shared by desktop and mobile.
   const navItems = [
     { name: "Home", path: "/", icon: House, end: true },
     { name: "Favorites", path: "/favorites", icon: Heart },
@@ -127,7 +144,7 @@ const Navbar = () => {
           isScrolled ? "pt-1" : "pt-2"
         }`}
       >
-        <div ref={moodDropdownRef} className="relative max-w-[1440px] mx-auto">
+        <div className="relative max-w-[1440px] mx-auto">
           {/* Main Navbar */}
           <div
             className={`relative flex items-center justify-between min-h-[70px] px-4 sm:px-6 lg:px-7 rounded-[22px] border overflow-visible transition-all duration-500 ${
@@ -210,34 +227,88 @@ const Navbar = () => {
             {/* Right Actions */}
             <div className="flex items-center gap-2 sm:gap-3">
               {/* Desktop Mood Selector */}
-              <button
-                type="button"
-                onClick={() => setIsMoodOpen((prev) => !prev)}
-                aria-expanded={isMoodOpen}
-                aria-haspopup="true"
-                className={`hidden md:flex items-center gap-2.5 px-3.5 lg:px-4 py-3 rounded-xl border text-sm font-semibold transition-all duration-300 group ${
-                  isMoodOpen || selectedMood
-                    ? "bg-gradient-to-r from-blue-500/20 to-indigo-500/15 border-blue-400/30 text-blue-200 shadow-[0_0_22px_rgba(59,130,246,0.10)]"
-                    : "bg-white/[0.035] border-white/[0.08] text-gray-300 hover:bg-blue-500/10 hover:border-blue-400/25 hover:text-white"
-                }`}
-              >
-                <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-500/15 text-blue-300 group-hover:bg-blue-500/25 transition-colors">
-                  <SelectedMoodIcon size={16} />
-                </span>
-
-                <span className="max-w-[105px] truncate">
-                  {selectedMood?.name || "Choose Mood"}
-                </span>
-
-                <ChevronDown
-                  size={15}
-                  className={`text-gray-500 transition-transform duration-300 ${
-                    isMoodOpen ? "rotate-180 text-blue-300" : ""
+              <div ref={desktopMoodRef} className="hidden md:block relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDesktopMoodOpen((prev) => !prev);
+                    setIsMobileMoodOpen(false);
+                  }}
+                  aria-expanded={isDesktopMoodOpen}
+                  aria-haspopup="true"
+                  aria-controls="desktop-mood-dropdown"
+                  className={`flex items-center gap-2.5 px-3.5 lg:px-4 py-3 rounded-xl border text-sm font-semibold transition-all duration-300 group ${
+                    isDesktopMoodOpen || selectedMood
+                      ? "bg-gradient-to-r from-blue-500/20 to-indigo-500/15 border-blue-400/30 text-blue-200 shadow-[0_0_22px_rgba(59,130,246,0.10)]"
+                      : "bg-white/[0.035] border-white/[0.08] text-gray-300 hover:bg-blue-500/10 hover:border-blue-400/25 hover:text-white"
                   }`}
-                />
-              </button>
+                >
+                  <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-500/15 text-blue-300 group-hover:bg-blue-500/25 transition-colors">
+                    <SelectedMoodIcon size={16} />
+                  </span>
 
-              {/* Search Button */}
+                  <span className="max-w-[105px] truncate">
+                    {selectedMood?.name || "Choose Mood"}
+                  </span>
+
+                  <ChevronDown
+                    size={15}
+                    className={`text-gray-500 transition-transform duration-300 ${
+                      isDesktopMoodOpen ? "rotate-180 text-blue-300" : ""
+                    }`}
+                  />
+                </button>
+
+                {/* Desktop Mood Dropdown */}
+                <div
+                  id="desktop-mood-dropdown"
+                  aria-hidden={!isDesktopMoodOpen}
+                  className={`absolute top-[70px] right-0 w-[285px] p-4 rounded-2xl border border-[#3B82F6]/20 bg-[#101B2D]/95 backdrop-blur-2xl shadow-[0_20px_65px_rgba(0,0,0,0.65)] transition-all duration-200 origin-top-right ${
+                    isDesktopMoodOpen
+                      ? "opacity-100 visible scale-100 translate-y-0"
+                      : "opacity-0 invisible scale-95 -translate-y-2 pointer-events-none"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 px-2 mb-3">
+                    <Sparkles size={15} className="text-cyan-400" />
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gray-400">
+                      Discover by mood
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {moods.map((mood) => {
+                      const Icon = mood.icon;
+                      const isSelected = selectedMood?.name === mood.name;
+
+                      return (
+                        <button
+                          key={mood.name}
+                          type="button"
+                          onClick={() => handleMoodSelect(mood)}
+                          aria-pressed={isSelected}
+                          tabIndex={isDesktopMoodOpen ? 0 : -1}
+                          className={`flex items-center gap-2.5 px-3 py-3 rounded-xl text-sm font-medium border transition-all duration-200 ${
+                            isSelected
+                              ? "bg-gradient-to-r from-blue-500/20 to-cyan-500/10 text-cyan-200 border-blue-400/25 shadow-[0_0_15px_rgba(59,130,246,0.08)]"
+                              : "text-gray-300 border-transparent hover:bg-white/[0.06] hover:border-white/[0.07] hover:text-white"
+                          }`}
+                        >
+                          <Icon
+                            size={16}
+                            className={
+                              isSelected ? "text-cyan-300" : "text-gray-500"
+                            }
+                          />
+                          {mood.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Desktop Search */}
               <button
                 type="button"
                 onClick={goToSearch}
@@ -264,7 +335,7 @@ const Navbar = () => {
               <button
                 onClick={() => {
                   setIsOpen((prev) => !prev);
-                  setIsMoodOpen(false);
+                  closeMoodDropdowns();
                 }}
                 type="button"
                 aria-label={isOpen ? "Close menu" : "Open menu"}
@@ -279,53 +350,11 @@ const Navbar = () => {
             </div>
           </div>
 
-          {/* Desktop Mood Dropdown */}
-          <div
-            className={`hidden md:block absolute top-[82px] right-12 lg:right-14 w-[285px] p-4 rounded-2xl border border-[#3B82F6]/20 bg-[#101B2D]/95 backdrop-blur-2xl shadow-[0_20px_65px_rgba(0,0,0,0.65)] transition-all duration-200 origin-top-right ${
-              isMoodOpen
-                ? "opacity-100 visible scale-100 translate-y-0"
-                : "opacity-0 invisible scale-95 -translate-y-2 pointer-events-none"
-            }`}
-          >
-            <div className="flex items-center gap-2 px-2 mb-3">
-              <Sparkles size={15} className="text-cyan-400" />
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gray-400">
-                Discover by mood
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {moods.map((mood) => {
-                const Icon = mood.icon;
-                const isSelected = selectedMood?.name === mood.name;
-
-                return (
-                  <button
-                    key={mood.name}
-                    type="button"
-                    onClick={() => handleMoodSelect(mood)}
-                    aria-pressed={isSelected}
-                    className={`flex items-center gap-2.5 px-3 py-3 rounded-xl text-sm font-medium border transition-all duration-200 ${
-                      isSelected
-                        ? "bg-gradient-to-r from-blue-500/20 to-cyan-500/10 text-cyan-200 border-blue-400/25 shadow-[0_0_15px_rgba(59,130,246,0.08)]"
-                        : "text-gray-300 border-transparent hover:bg-white/[0.06] hover:border-white/[0.07] hover:text-white"
-                    }`}
-                  >
-                    <Icon
-                      size={16}
-                      className={isSelected ? "text-cyan-300" : "text-gray-500"}
-                    />
-                    {mood.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Mobile Navigation */}
           <div
             id="mobile-navigation"
             aria-hidden={!isOpen}
+            inert={!isOpen}
             className={`md:hidden absolute top-[78px] left-0 w-full overflow-hidden rounded-2xl border border-[#3B82F6]/20 bg-[#090F1D]/[0.97] backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.65)] transition-all duration-300 ease-in-out ${
               isOpen
                 ? "max-h-[80vh] opacity-100 visible overflow-y-auto"
@@ -348,9 +377,8 @@ const Navbar = () => {
                   end={end}
                   onClick={() => {
                     closeMenu();
-                    setIsMoodOpen(false);
+                    closeMoodDropdowns();
                   }}
-                  tabIndex={isOpen ? 0 : -1}
                   className={mobileLinkStyle}
                 >
                   <Icon size={19} />
@@ -359,12 +387,15 @@ const Navbar = () => {
               ))}
 
               {/* Mobile Mood Selector */}
-              <div className="mt-2 rounded-xl border border-white/[0.08] bg-white/[0.025] overflow-hidden">
+              <div
+                ref={mobileMoodRef}
+                className="mt-2 rounded-xl border border-white/[0.08] bg-white/[0.025] overflow-hidden"
+              >
                 <button
                   type="button"
-                  onClick={() => setIsMoodOpen((prev) => !prev)}
-                  aria-expanded={isMoodOpen}
-                  tabIndex={isOpen ? 0 : -1}
+                  onClick={() => setIsMobileMoodOpen((prev) => !prev)}
+                  aria-expanded={isMobileMoodOpen}
+                  aria-controls="mobile-mood-dropdown"
                   className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-sm font-semibold text-gray-200 hover:bg-white/[0.04] transition-colors"
                 >
                   <span className="flex items-center gap-3">
@@ -383,13 +414,16 @@ const Navbar = () => {
                   <ChevronDown
                     size={17}
                     className={`text-gray-400 transition-transform duration-300 ${
-                      isMoodOpen ? "rotate-180 text-cyan-300" : ""
+                      isMobileMoodOpen ? "rotate-180 text-cyan-300" : ""
                     }`}
                   />
                 </button>
 
-                {isMoodOpen && (
-                  <div className="grid grid-cols-2 gap-2 p-3 border-t border-white/[0.07]">
+                {isMobileMoodOpen && (
+                  <div
+                    id="mobile-mood-dropdown"
+                    className="grid grid-cols-2 gap-2 p-3 border-t border-white/[0.07]"
+                  >
                     {moods.map((mood) => {
                       const Icon = mood.icon;
                       const isSelected = selectedMood?.name === mood.name;
@@ -400,7 +434,6 @@ const Navbar = () => {
                           type="button"
                           onClick={() => handleMoodSelect(mood)}
                           aria-pressed={isSelected}
-                          tabIndex={isOpen ? 0 : -1}
                           className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium border transition-all duration-200 ${
                             isSelected
                               ? "bg-blue-500/15 text-cyan-300 border-blue-400/20"
@@ -420,7 +453,6 @@ const Navbar = () => {
               <button
                 type="button"
                 onClick={goToSearch}
-                tabIndex={isOpen ? 0 : -1}
                 className="mt-1 flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold text-gray-200 bg-gradient-to-r from-blue-500/15 to-indigo-500/10 border border-blue-400/15 hover:border-blue-400/30 hover:text-cyan-300 transition-all duration-300"
               >
                 <Search size={19} className="text-blue-300" />
